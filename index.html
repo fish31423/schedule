@@ -1,0 +1,2547 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="排班表">
+    <meta name="theme-color" content="#8B9A8B">
+    <link rel="manifest" href="manifest.json">
+    <title>排班管理系统</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #8B9A8B;
+            --primary-light: #A8B8A8;
+            --primary-dark: #6B7B6B;
+            --background-color: #F7F5F2;
+            --card-color: #FFFFFF;
+            --text-color: #4A4A4A;
+            --text-light: #8A8A8A;
+            --border-color: #E8E4E0;
+            --shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+            --shadow-hover: 0 4px 16px rgba(0, 0, 0, 0.1);
+            --success-color: #7DA87D;
+            --warning-color: #D4A574;
+            --error-color: #C97B7B;
+            --leave-color: #F0EDE8;
+            --today-color: #FFF8E7;
+            --disabled-color: #E0E0E0;
+            --radius: 10px;
+            --radius-small: 6px;
+            --transition: all 0.2s ease;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        
+        html, body {
+            height: 100%;
+            overflow: hidden;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+            background-color: var(--background-color);
+            color: var(--text-color);
+            line-height: 1.3;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* 顶部导航栏 - 紧凑但字体正常 */
+        .header {
+            background: var(--card-color);
+            padding: 6px 10px;
+            box-shadow: var(--shadow);
+            flex-shrink: 0;
+            z-index: 100;
+        }
+        
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .week-info {
+            font-weight: 600;
+            font-size: 16px;
+        }
+        
+        .week-range {
+            font-size: 12px;
+            color: var(--text-light);
+        }
+        
+        .nav-buttons {
+            display: flex;
+            gap: 6px;
+        }
+        
+        .nav-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: var(--background-color);
+            border: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--primary-color);
+            font-size: 14px;
+            cursor: pointer;
+        }
+        
+        .nav-btn:active {
+            background: var(--primary-color);
+            color: white;
+        }
+        
+        .header-bottom {
+            display: flex;
+            gap: 6px;
+            margin-top: 8px;
+        }
+        
+        .jump-input {
+            flex: 1;
+            padding: 6px 8px;
+            border-radius: var(--radius-small);
+            border: 1px solid var(--border-color);
+            background: var(--background-color);
+            font-size: 13px;
+        }
+        
+        .jump-btn, .save-btn {
+            padding: 6px 12px;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: var(--radius-small);
+            font-size: 12px;
+            cursor: pointer;
+        }
+        
+        .save-btn {
+            background: var(--success-color);
+        }
+        
+        /* 主内容区 - 排班表 */
+        .main-content {
+            flex: 1;
+            padding: 1px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+        
+        /* 排班表容器 - 关键布局 */
+        .schedule-wrapper {
+            flex: 1;
+            background: var(--card-color);
+            border-radius: 2px;
+            box-shadow: var(--shadow);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            margin: 0;
+        }
+        
+        .schedule-table-container {
+            flex: 1;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* 关键：3个院区时无滚动，超过才滚动 */
+        .schedule-table-container.can-scroll {
+            overflow-x: auto;
+        }
+        
+        .schedule-table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+        
+        /* 表头样式 - 超紧凑 */
+        .schedule-table th {
+            background: var(--background-color);
+            padding: 0;
+            font-weight: 500;
+            text-align: center;
+            font-size: 10px;
+            color: var(--text-light);
+            border-bottom: 0.5px solid var(--border-color);
+            height: 24px;
+            white-space: nowrap;
+            line-height: 1;
+        }
+        
+        .schedule-table th:first-child {
+            width: 32px;
+            min-width: 32px;
+            max-width: 32px;
+            background: var(--primary-light);
+            color: white;
+            position: sticky;
+            left: 0;
+            z-index: 10;
+            font-size: 9px;
+            padding: 0;
+        }
+        
+        .schedule-table th.location-header {
+            width: calc((100% - 32px) / 3);
+            min-width: 70px;
+        }
+        
+        /* 超过3个院区时的样式 */
+        .schedule-table.many-locations th.location-header {
+            width: 70px;
+            min-width: 70px;
+        }
+        
+        /* 单元格样式 - 固定高度确保7行显示 */
+        .schedule-table td {
+            border: 0.5px solid var(--border-color);
+            padding: 0;
+            text-align: center;
+            font-size: 12px;
+            height: 48px;
+            position: relative;
+            cursor: pointer;
+            vertical-align: middle;
+        }
+        
+        .schedule-table td:first-child {
+            background: var(--background-color);
+            font-weight: 500;
+            font-size: 10px;
+            border-left: none;
+            position: sticky;
+            left: 0;
+            z-index: 5;
+            width: 32px;
+            min-width: 32px;
+            max-width: 32px;
+            padding: 0;
+        }
+        
+        .schedule-table td:last-child {
+            border-right: none;
+        }
+        
+        .schedule-table tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .schedule-table td:hover {
+            background: rgba(139, 154, 139, 0.06);
+        }
+        
+        .schedule-table td.swap-source {
+            box-shadow: inset 0 0 0 2px var(--warning-color);
+            animation: pulse 1.2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { background: rgba(212, 165, 116, 0.15); }
+            50% { background: rgba(212, 165, 116, 0.35); }
+        }
+        
+        /* 今日高亮 */
+        .schedule-table td.today {
+            background: var(--today-color) !important;
+        }
+        
+        .schedule-table th.today-header {
+            background: var(--warning-color) !important;
+            color: white !important;
+        }
+        
+        /* 单元格内容 */
+        .cell-content {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            gap: 2px;
+            padding: 2px;
+            line-height: 1.2;
+        }
+        
+        .staff-name {
+            font-weight: 500;
+            font-size: 13px;
+            line-height: 1.2;
+        }
+        
+        .staff-name.empty {
+            color: var(--text-light);
+            font-size: 12px;
+        }
+        
+        .shift-type {
+            font-size: 10px;
+            color: var(--text-light);
+            background: rgba(0,0,0,0.04);
+            padding: 1px 4px;
+            border-radius: 2px;
+            line-height: 1;
+        }
+        
+        .leave-badge {
+            font-size: 10px;
+            color: var(--error-color);
+            background: rgba(201, 123, 123, 0.12);
+            padding: 1px 4px;
+            border-radius: 2px;
+            line-height: 1;
+        }
+        
+        .on-leave .staff-name {
+            color: var(--text-light);
+            text-decoration: line-through;
+        }
+        
+        /* 底部导航 - 紧凑 */
+        .bottom-nav {
+            background: var(--card-color);
+            box-shadow: 0 -1px 6px rgba(0, 0, 0, 0.04);
+            display: flex;
+            justify-content: space-around;
+            padding: 4px 0;
+            flex-shrink: 0;
+            z-index: 100;
+        }
+        
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+            padding: 4px 8px;
+            background: none;
+            border: none;
+            color: var(--text-light);
+            font-size: 11px;
+            cursor: pointer;
+        }
+        
+        .nav-item.active {
+            color: var(--primary-color);
+        }
+        
+        .nav-icon {
+            font-size: 20px;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        /* 页面内容 */
+        .page {
+            display: none;
+            flex: 1;
+            flex-direction: column;
+            padding: 10px;
+            padding-bottom: 70px;
+            overflow-y: auto;
+            height: 100%;
+        }
+        
+        .page.active {
+            display: flex;
+        }
+        
+        .page-title {
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 10px;
+            flex-shrink: 0;
+        }
+        
+        /* 卡片样式 */
+        .card {
+            background: var(--card-color);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 10px;
+            margin-bottom: 8px;
+            flex-shrink: 0;
+        }
+        
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        
+        .card-title {
+            font-size: 13px;
+            font-weight: 600;
+        }
+        
+        /* 列表项 */
+        .list-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .list-item:last-child {
+            border-bottom: none;
+        }
+        
+        .list-item-content {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex: 1;
+        }
+        
+        .color-indicator {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            border: 2px solid var(--border-color);
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        
+        /* 开关样式 */
+        .toggle-switch {
+            width: 40px;
+            height: 22px;
+            background: var(--border-color);
+            border-radius: 11px;
+            position: relative;
+            cursor: pointer;
+            transition: var(--transition);
+            flex-shrink: 0;
+        }
+        
+        .toggle-switch.active {
+            background: var(--success-color);
+        }
+        
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            width: 18px;
+            height: 18px;
+            background: white;
+            border-radius: 50%;
+            top: 2px;
+            left: 2px;
+            transition: var(--transition);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        
+        .toggle-switch.active::after {
+            left: 20px;
+        }
+        
+        .list-item.disabled .list-item-name {
+            color: var(--text-light);
+            text-decoration: line-through;
+        }
+        
+        .list-item-name {
+            font-size: 13px;
+        }
+        
+        .list-item-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .icon-btn {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: none;
+            background: var(--background-color);
+            color: var(--text-light);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 11px;
+        }
+        
+        .icon-btn:hover {
+            background: var(--error-color);
+            color: white;
+        }
+        
+        /* 输入框 */
+        .input-group {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+        
+        .form-input, .form-select {
+            flex: 1;
+            padding: 6px 10px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-small);
+            background: var(--background-color);
+            font-size: 12px;
+        }
+        
+        .btn {
+            padding: 6px 12px;
+            border: none;
+            border-radius: var(--radius-small);
+            font-size: 12px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            white-space: nowrap;
+        }
+        
+        .btn-primary { background: var(--primary-color); color: white; }
+        .btn-secondary { background: var(--background-color); color: var(--text-color); border: 1px solid var(--border-color); }
+        .btn-danger { background: var(--error-color); color: white; }
+        .btn-success { background: var(--success-color); color: white; }
+        .btn-sm { padding: 4px 8px; font-size: 10px; }
+        
+        /* 方案列表 */
+        .scheme-item {
+            background: var(--background-color);
+            border-radius: var(--radius-small);
+            padding: 8px;
+            margin-bottom: 6px;
+        }
+        
+        .scheme-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+        
+        .scheme-order {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 18px;
+            height: 18px;
+            background: var(--primary-color);
+            color: white;
+            border-radius: 50%;
+            font-size: 10px;
+            margin-right: 4px;
+        }
+        
+        .scheme-name {
+            font-weight: 600;
+            font-size: 12px;
+        }
+        
+        .scheme-checkbox {
+            width: 14px;
+            height: 14px;
+        }
+        
+        .scheme-assignments {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+            gap: 4px;
+            font-size: 10px;
+        }
+        
+        .scheme-assignment {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 3px;
+            background: var(--card-color);
+            border-radius: var(--radius-small);
+        }
+        
+        .scheme-location { color: var(--text-light); font-size: 9px; }
+        .scheme-staff { color: var(--text-color); font-weight: 500; }
+        
+        /* 空状态 */
+        .empty-state {
+            text-align: center;
+            padding: 24px 16px;
+            color: var(--text-light);
+        }
+        
+        .empty-state-icon { font-size: 32px; margin-bottom: 6px; }
+        .empty-state-text { font-size: 12px; }
+        
+        /* 长按菜单 */
+        .context-menu {
+            position: fixed;
+            background: var(--card-color);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow-hover);
+            padding: 4px 0;
+            z-index: 2000;
+            display: none;
+            min-width: 130px;
+        }
+        
+        .context-menu-item {
+            display: block;
+            width: 100%;
+            padding: 8px 12px;
+            text-align: left;
+            background: none;
+            border: none;
+            font-size: 12px;
+            color: var(--text-color);
+            cursor: pointer;
+        }
+        
+        .context-menu-item:active { background: var(--background-color); }
+        .context-menu-item.danger { color: var(--error-color); }
+        
+        /* 模态框 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.4);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .modal.active { display: flex; }
+        
+        .modal-content {
+            background: var(--card-color);
+            border-radius: var(--radius);
+            width: 90%;
+            max-width: 340px;
+            max-height: 80vh;
+            overflow-y: auto;
+            padding: 14px;
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        
+        .modal-title { font-size: 14px; font-weight: 600; }
+        
+        .close-modal {
+            background: none;
+            border: none;
+            font-size: 20px;
+            color: var(--text-light);
+            cursor: pointer;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .modal-body { margin-bottom: 12px; }
+        
+        .modal-footer {
+            display: flex;
+            gap: 6px;
+        }
+        
+        .modal-footer .btn { flex: 1; }
+        
+        /* 人员选择 */
+        .staff-select-list {
+            max-height: 240px;
+            overflow-y: auto;
+        }
+        
+        .staff-select-item {
+            padding: 8px 12px;
+            border-radius: var(--radius-small);
+            margin-bottom: 4px;
+            background: var(--background-color);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            font-size: 12px;
+        }
+        
+        .staff-select-item:active { background: var(--primary-light); color: white; }
+        
+        .staff-color-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        
+        /* 自动排班 */
+        .form-group { margin-bottom: 10px; }
+        .form-label { display: block; margin-bottom: 4px; font-size: 12px; }
+        
+        .scheme-select-list {
+            max-height: 160px;
+            overflow-y: auto;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-small);
+            padding: 4px;
+        }
+        
+        .scheme-select-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        
+        .scheme-select-item.selected {
+            background: rgba(139, 154, 139, 0.1);
+            border-radius: var(--radius-small);
+        }
+        
+        .scheme-select-item .scheme-order {
+            width: 16px;
+            height: 16px;
+            font-size: 9px;
+        }
+        
+        /* 批量操作 */
+        .batch-actions {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 8px;
+            padding: 8px;
+            background: var(--card-color);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            flex-shrink: 0;
+        }
+        
+        /* 日志 */
+        .log-list { max-height: calc(100vh - 180px); overflow-y: auto; }
+        
+        .log-item {
+            background: var(--card-color);
+            border-radius: var(--radius-small);
+            padding: 8px;
+            margin-bottom: 6px;
+            box-shadow: var(--shadow);
+            font-size: 11px;
+        }
+        
+        .log-time { color: var(--text-light); font-size: 10px; margin-bottom: 2px; }
+        .log-highlight { color: var(--primary-color); font-weight: 500; }
+        
+        /* 颜色选择器 */
+        .color-picker {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            padding: 8px;
+        }
+        
+        .color-option {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid transparent;
+        }
+        
+        .color-option.selected { border-color: var(--text-color); }
+        
+        /* 班次选择 */
+        .shift-selector {
+            display: flex;
+            gap: 4px;
+            margin-top: 4px;
+        }
+        
+        .shift-option {
+            flex: 1;
+            padding: 5px;
+            text-align: center;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-small);
+            background: var(--background-color);
+            cursor: pointer;
+            font-size: 11px;
+        }
+        
+        .shift-option.selected {
+            background: var(--primary-color);
+            color: white;
+            border-color: var(--primary-color);
+        }
+        
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 70px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 16px;
+            font-size: 12px;
+            z-index: 3000;
+            opacity: 0;
+            transition: all 0.3s ease;
+        }
+        
+        .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+        
+        /* 确认框 */
+        .confirm-modal .modal-content { max-width: 280px; }
+        
+        /* 响应式 */
+        @media (min-width: 768px) {
+            .schedule-table th.location-header { min-width: 120px; }
+            .schedule-table.many-locations th.location-header { min-width: 140px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- 顶部导航 -->
+    <header class="header">
+        <div class="header-top">
+            <div>
+                <div class="week-info">第<span id="week-number">1</span>周</div>
+                <div class="week-range" id="week-range">2024年1月1日 - 1月7日</div>
+            </div>
+            <div class="nav-buttons">
+                <button class="nav-btn" id="prev-week">‹</button>
+                <button class="nav-btn" id="next-week">›</button>
+            </div>
+        </div>
+        <div class="header-bottom">
+            <input type="date" class="jump-input" id="jump-date">
+            <button class="jump-btn" id="jump-btn">跳转</button>
+            <button class="save-btn" id="save-btn">保存图片</button>
+        </div>
+    </header>
+
+    <!-- 主页面 - 排班表 -->
+    <div class="page active" id="page-schedule">
+        <div class="main-content">
+            <div class="schedule-wrapper" id="schedule-capture-area">
+                <div class="schedule-table-container" id="table-container">
+                    <table class="schedule-table" id="schedule-table">
+                        <thead>
+                            <tr id="table-header-row">
+                                <th>日期</th>
+                                <!-- 动态生成 -->
+                            </tr>
+                        </thead>
+                        <tbody id="schedule-tbody">
+                            <!-- 动态生成 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 人员管理页面 -->
+    <div class="page" id="page-staff">
+        <div class="page-title">人员管理</div>
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">添加人员</span>
+            </div>
+            <div class="input-group">
+                <input type="text" class="form-input" id="new-staff-name" placeholder="输入姓名">
+                <button class="btn btn-primary" id="btn-add-staff">添加</button>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">人员列表（点击开关启用/禁用）</span>
+            </div>
+            <div id="staff-list-container">
+                <div class="empty-state">
+                    <div class="empty-state-icon">👤</div>
+                    <div class="empty-state-text">暂无人员</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 地点管理页面 -->
+    <div class="page" id="page-location">
+        <div class="page-title">地点管理</div>
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">添加地点</span>
+            </div>
+            <div class="input-group">
+                <input type="text" class="form-input" id="new-location-name" placeholder="输入地点名称">
+                <button class="btn btn-primary" id="btn-add-location">添加</button>
+            </div>
+            <div class="form-group">
+                <label class="form-label">默认班次</label>
+                <div class="shift-selector">
+                    <div class="shift-option selected" data-shift="上午">上午</div>
+                    <div class="shift-option" data-shift="下午">下午</div>
+                    <div class="shift-option" data-shift="全天">全天</div>
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">地点列表（点击开关启用/禁用）</span>
+            </div>
+            <div id="location-list-container">
+                <div class="empty-state">
+                    <div class="empty-state-icon">📍</div>
+                    <div class="empty-state-text">暂无地点</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 方案管理页面 -->
+    <div class="page" id="page-scheme">
+        <div class="page-title">方案管理</div>
+        <div class="batch-actions">
+            <button class="btn btn-secondary btn-sm" id="btn-select-all-schemes">全选</button>
+            <button class="btn btn-danger btn-sm" id="btn-delete-selected-schemes">删除</button>
+            <button class="btn btn-primary btn-sm" id="btn-generate-schemes">自动生成</button>
+            <button class="btn btn-success btn-sm" id="btn-create-scheme">新建</button>
+        </div>
+        <div id="scheme-list-container">
+            <div class="empty-state">
+                <div class="empty-state-icon">📋</div>
+                <div class="empty-state-text">暂无方案</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 自动排班页面 -->
+    <div class="page" id="page-auto">
+        <div class="page-title">自动排班</div>
+        <div class="card">
+            <div class="form-group">
+                <label class="form-label">起始日期</label>
+                <input type="date" class="form-input" id="auto-start-date">
+            </div>
+            <div class="form-group">
+                <label class="form-label">排班时长</label>
+                <div class="input-group">
+                    <input type="number" class="form-input" id="auto-duration" value="4" min="1">
+                    <select class="form-select" id="auto-duration-unit" style="width: 80px;">
+                        <option value="weeks">周</option>
+                        <option value="days">天</option>
+                        <option value="months">月</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">选择方案构成周期（按点击顺序）</span>
+            </div>
+            <div class="scheme-select-list" id="auto-scheme-list">
+                <div class="empty-state">
+                    <div class="empty-state-text">暂无方案</div>
+                </div>
+            </div>
+        </div>
+        <div style="padding: 8px; display: flex; gap: 8px;">
+            <button class="btn btn-primary" id="btn-confirm-auto" style="flex: 1;">开始排班</button>
+            <button class="btn btn-success" id="btn-continue-schedule" style="flex: 1;">续班</button>
+        </div>
+    </div>
+
+    <!-- 换班页面 -->
+    <div class="page" id="page-swap">
+        <div class="page-title">换班</div>
+        <div class="card">
+            <div class="form-group">
+                <label class="form-label">日期 A</label>
+                <input type="date" class="form-input" id="swap-date-a">
+            </div>
+            <div class="form-group">
+                <label class="form-label">地点 A</label>
+                <select class="form-select" id="swap-location-a"></select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">日期 B</label>
+                <input type="date" class="form-input" id="swap-date-b">
+            </div>
+            <div class="form-group">
+                <label class="form-label">地点 B</label>
+                <select class="form-select" id="swap-location-b"></select>
+            </div>
+            <button class="btn btn-primary" id="btn-confirm-swap" style="width: 100%;">确认换班</button>
+        </div>
+    </div>
+
+    <!-- 日志页面 -->
+    <div class="page" id="page-logs">
+        <div class="page-title">换班日志</div>
+        <div class="batch-actions">
+            <button class="btn btn-danger btn-sm" id="btn-clear-logs">清空日志</button>
+        </div>
+        <div class="log-list" id="log-list-container">
+            <div class="empty-state">
+                <div class="empty-state-icon">📝</div>
+                <div class="empty-state-text">暂无换班记录</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 底部导航 -->
+    <nav class="bottom-nav">
+        <button class="nav-item active" data-page="schedule">
+            <span class="nav-icon">📅</span>
+            <span>排班表</span>
+        </button>
+        <button class="nav-item" data-page="staff">
+            <span class="nav-icon">👤</span>
+            <span>人员</span>
+        </button>
+        <button class="nav-item" data-page="location">
+            <span class="nav-icon">📍</span>
+            <span>地点</span>
+        </button>
+        <button class="nav-item" data-page="scheme">
+            <span class="nav-icon">📋</span>
+            <span>方案</span>
+        </button>
+        <button class="nav-item" data-page="auto">
+            <span class="nav-icon">🔄</span>
+            <span>自动</span>
+        </button>
+        <button class="nav-item" data-page="swap">
+            <span class="nav-icon">🔀</span>
+            <span>换班</span>
+        </button>
+        <button class="nav-item" data-page="logs">
+            <span class="nav-icon">📝</span>
+            <span>日志</span>
+        </button>
+    </nav>
+
+    <!-- 长按菜单 -->
+    <div class="context-menu" id="context-menu">
+        <button class="context-menu-item" id="menu-edit">修改排班</button>
+        <button class="context-menu-item" id="menu-swap">换班</button>
+        <button class="context-menu-item danger" id="menu-delete">删除当天</button>
+        <button class="context-menu-item danger" id="menu-delete-after">删除当天及之后</button>
+        <button class="context-menu-item" id="menu-shift">后移排班</button>
+    </div>
+
+    <!-- 人员选择模态框 -->
+    <div class="modal" id="staff-select-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span class="modal-title">选择人员</span>
+                <button class="close-modal" id="close-staff-select">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="staff-select-list" id="staff-select-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 颜色选择模态框 -->
+    <div class="modal" id="color-picker-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span class="modal-title">选择颜色</span>
+                <button class="close-modal" id="close-color-picker">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="color-picker" id="color-picker"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 方案模态框 -->
+    <div class="modal" id="scheme-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span class="modal-title" id="scheme-modal-title">新建方案</span>
+                <button class="close-modal" id="close-scheme-modal">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">方案名称</label>
+                    <input type="text" class="form-input" id="scheme-name-input" placeholder="输入方案名称">
+                </div>
+                <div id="scheme-assignments-container"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="cancel-scheme">取消</button>
+                <button class="btn btn-primary" id="save-scheme">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 确认对话框 -->
+    <div class="modal confirm-modal" id="confirm-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span class="modal-title" id="confirm-title">确认</span>
+            </div>
+            <div class="modal-body">
+                <p id="confirm-message" style="font-size: 13px;"></p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="confirm-cancel">取消</button>
+                <button class="btn btn-danger" id="confirm-ok">确认</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // ======================
+        // 数据模型
+        // ======================
+        const AppData = {
+            staff: [],
+            locations: [],
+            schemes: [],
+            schedule: {},
+            lastAutoSchedule: null,
+            swapLogs: [],
+            staffColors: {},
+            selectedSchemeOrder: [] // 记录方案选择顺序
+        };
+
+        const PRESET_COLORS = [
+            '#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4', '#FFEAA7',
+            '#DDA0DD', '#98D8C8', '#F7DC6F', '#BB8FCE', '#85C1E9',
+            '#F8B500', '#6C5CE7', '#A29BFE', '#FD79A8', '#FDCB6E',
+            '#00B894', '#00CEC9', '#0984E3', '#6C5CE7', '#E17055'
+        ];
+
+        function initDefaultData() {
+            let hasExistingData = AppData.staff.length > 0 || AppData.locations.length > 0;
+            
+            if (AppData.staff.length === 0) {
+                AppData.staff = [
+                    { id: 's-1', name: '张三', enabled: true },
+                    { id: 's-2', name: '李四', enabled: true },
+                    { id: 's-3', name: '王五', enabled: true },
+                    { id: 's-4', name: '赵六', enabled: true }
+                ];
+                AppData.staff.forEach((staff, i) => {
+                    AppData.staffColors[staff.id] = PRESET_COLORS[i % PRESET_COLORS.length];
+                });
+            }
+            
+            if (AppData.locations.length === 0) {
+                AppData.locations = [
+                    { id: 'loc-0', name: '院区A', shiftType: '上午', enabled: true },
+                    { id: 'loc-1', name: '院区B', shiftType: '下午', enabled: true },
+                    { id: 'loc-2', name: '院区C', shiftType: '全天', enabled: true }
+                ];
+            }
+            
+            if (!hasExistingData) saveData();
+        }
+
+        function saveData() {
+            localStorage.setItem('scheduleAppData_v3', JSON.stringify(AppData));
+        }
+
+        function loadData() {
+            const saved = localStorage.getItem('scheduleAppData_v3');
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    Object.assign(AppData, parsed);
+                    // 兼容旧数据
+                    AppData.staff.forEach(s => { if (s.enabled === undefined) s.enabled = true; });
+                    AppData.locations.forEach(l => { if (l.enabled === undefined) l.enabled = true; });
+                    if (!AppData.selectedSchemeOrder) AppData.selectedSchemeOrder = [];
+                } catch (e) {
+                    console.error('加载数据失败', e);
+                }
+            }
+        }
+
+        // ======================
+        // 工具函数
+        // ======================
+        function generateId(prefix) {
+            return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+        }
+
+        function formatDate(date) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function parseDate(dateStr) {
+            const [year, month, day] = dateStr.split('-').map(Number);
+            return new Date(year, month - 1, day);
+        }
+
+        function getWeekNumber(date) {
+            const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+            const dayNum = d.getUTCDay() || 7;
+            d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+            const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+            return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+        }
+
+        function getWeekDates(weekStart) {
+            const dates = [];
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(weekStart);
+                d.setDate(d.getDate() + i);
+                dates.push(d);
+            }
+            return dates;
+        }
+
+        function getDayName(index) {
+            const days = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+            return days[index];
+        }
+
+        function isToday(dateStr) {
+            return dateStr === formatDate(new Date());
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2000);
+        }
+
+        // 获取启用的人员和地点
+        function getEnabledStaff() {
+            return AppData.staff.filter(s => s.enabled);
+        }
+
+        function getEnabledLocations() {
+            return AppData.locations.filter(l => l.enabled);
+        }
+
+        // ======================
+        // 状态管理
+        // ======================
+        let currentWeekStart = new Date();
+        const dayOfWeek = currentWeekStart.getDay();
+        const diff = currentWeekStart.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1);
+        currentWeekStart.setDate(diff);
+
+        let longPressTimer = null;
+        let currentCellData = null;
+        let swapMode = false;
+        let swapSourceCell = null;
+        let editingStaffId = null;
+        let editingSchemeId = null;
+
+        // ======================
+        // 页面切换
+        // ======================
+        function switchPage(pageName) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            
+            document.getElementById(`page-${pageName}`).classList.add('active');
+            document.querySelector(`.nav-item[data-page="${pageName}"]`).classList.add('active');
+
+            if (pageName === 'staff') renderStaffList();
+            if (pageName === 'location') renderLocationList();
+            if (pageName === 'scheme') renderSchemeList();
+            if (pageName === 'auto') renderAutoSchemeList();
+            if (pageName === 'swap') renderSwapLocations();
+            if (pageName === 'logs') renderLogList();
+        }
+
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', () => {
+                if (swapMode) cancelSwapMode();
+                switchPage(item.dataset.page);
+            });
+        });
+
+        // ======================
+        // 排班表渲染 - 关键优化
+        // ======================
+        function renderScheduleTable() {
+            const enabledLocs = getEnabledLocations();
+            const weekNumber = getWeekNumber(currentWeekStart);
+            document.getElementById('week-number').textContent = weekNumber;
+
+            const weekEnd = new Date(currentWeekStart);
+            weekEnd.setDate(weekEnd.getDate() + 6);
+            document.getElementById('week-range').textContent = 
+                `${currentWeekStart.getFullYear()}年${currentWeekStart.getMonth() + 1}月${currentWeekStart.getDate()}日 - ${weekEnd.getMonth() + 1}月${weekEnd.getDate()}日`;
+
+            // 控制滚动 - 超过3个院区才允许滚动
+            const tableContainer = document.getElementById('table-container');
+            const table = document.getElementById('schedule-table');
+            
+            if (enabledLocs.length > 3) {
+                tableContainer.classList.add('can-scroll');
+                table.classList.add('many-locations');
+            } else {
+                tableContainer.classList.remove('can-scroll');
+                table.classList.remove('many-locations');
+            }
+
+            // 更新表头
+            const headerRow = document.getElementById('table-header-row');
+            headerRow.innerHTML = '<th>日期</th>';
+            
+            enabledLocs.forEach(loc => {
+                const th = document.createElement('th');
+                th.className = 'location-header';
+                th.innerHTML = `<div style="font-size:11px;line-height:1.2">${loc.name}</div><div style="font-size:9px;font-weight:normal;opacity:0.7;line-height:1;margin-top:1px">${loc.shiftType}</div>`;
+                headerRow.appendChild(th);
+            });
+
+            // 生成表格内容 - 7行固定
+            const tbody = document.getElementById('schedule-tbody');
+            tbody.innerHTML = '';
+
+            const weekDates = getWeekDates(currentWeekStart);
+            const enabledStaff = getEnabledStaff();
+
+            weekDates.forEach((date, dayIndex) => {
+                const dateStr = formatDate(date);
+                const row = document.createElement('tr');
+                
+                // 日期列
+                const dateCell = document.createElement('td');
+                const dayShort = ['一', '二', '三', '四', '五', '六', '日'][dayIndex];
+                dateCell.innerHTML = `
+                    <div class="cell-content">
+                        <span style="font-weight:600;font-size:12px">${dayShort}</span>
+                        <span style="font-size:10px;color:var(--text-light)">${date.getMonth() + 1}/${date.getDate()}</span>
+                    </div>
+                `;
+                if (isToday(dateStr)) dateCell.classList.add('today');
+                row.appendChild(dateCell);
+
+                // 地点列
+                enabledLocs.forEach(loc => {
+                    const cell = document.createElement('td');
+                    cell.dataset.date = dateStr;
+                    cell.dataset.locationId = loc.id;
+
+                    const daySchedule = AppData.schedule[dateStr] || {};
+                    const assignment = daySchedule[loc.id];
+
+                    if (assignment && assignment.staffId) {
+                        const staff = enabledStaff.find(s => s.id === assignment.staffId);
+                        const staffColor = AppData.staffColors[assignment.staffId];
+                        if (staff) {
+                            cell.innerHTML = `
+                                <div class="cell-content">
+                                    <span class="staff-name">${staff.name}</span>
+                                    ${assignment.onLeave ? '<span class="leave-badge">请假</span>' : ''}
+                                </div>
+                            `;
+                            if (staffColor && !assignment.onLeave) {
+                                cell.style.backgroundColor = staffColor + '25';
+                            }
+                            if (assignment.onLeave) cell.classList.add('on-leave');
+                        } else {
+                            cell.innerHTML = '<div class="cell-content"><span class="staff-name empty">-</span></div>';
+                        }
+                    } else {
+                        cell.innerHTML = '<div class="cell-content"><span class="staff-name empty">-</span></div>';
+                    }
+
+                    if (isToday(dateStr)) cell.classList.add('today');
+                    if (swapSourceCell && swapSourceCell.date === dateStr && swapSourceCell.locationId === loc.id) {
+                        cell.classList.add('swap-source');
+                    }
+
+                    addCellEvents(cell);
+                    row.appendChild(cell);
+                });
+
+                tbody.appendChild(row);
+            });
+
+            // 今日表头高亮
+            const today = new Date();
+            const todayDayIndex = today.getDay() === 0 ? 6 : today.getDay() - 1;
+            const headerCells = headerRow.querySelectorAll('th');
+            headerCells.forEach((th, index) => {
+                th.classList.remove('today-header');
+                if (index > 0 && index - 1 === todayDayIndex && isToday(formatDate(weekDates[todayDayIndex]))) {
+                    th.classList.add('today-header');
+                }
+            });
+        }
+
+        // ======================
+        // 单元格事件
+        // ======================
+        function addCellEvents(cell) {
+            let startX, startY;
+            
+            const startHandler = (e) => {
+                startX = e.type.includes('touch') ? e.touches[0].clientX : e.clientX;
+                startY = e.type.includes('touch') ? e.touches[0].clientY : e.clientY;
+                
+                longPressTimer = setTimeout(() => {
+                    showContextMenu(e, cell);
+                }, 500);
+            };
+            
+            const endHandler = () => clearTimeout(longPressTimer);
+            
+            const moveHandler = (e) => {
+                const moveX = e.type.includes('touch') ? e.touches[0].clientX : e.clientX;
+                const moveY = e.type.includes('touch') ? e.touches[0].clientY : e.clientY;
+                if (Math.abs(moveX - startX) > 10 || Math.abs(moveY - startY) > 10) {
+                    clearTimeout(longPressTimer);
+                }
+            };
+
+            cell.addEventListener('touchstart', startHandler, { passive: true });
+            cell.addEventListener('touchend', endHandler);
+            cell.addEventListener('touchmove', moveHandler, { passive: true });
+            cell.addEventListener('mousedown', startHandler);
+            cell.addEventListener('mouseup', endHandler);
+            cell.addEventListener('mouseleave', endHandler);
+            
+            cell.addEventListener('click', () => {
+                if (swapMode) handleSwapClick(cell);
+            });
+        }
+
+        // ======================
+        // 长按菜单
+        // ======================
+        function showContextMenu(e, cell) {
+            e.preventDefault();
+            currentCellData = {
+                date: cell.dataset.date,
+                locationId: cell.dataset.locationId
+            };
+
+            const menu = document.getElementById('context-menu');
+            const rect = cell.getBoundingClientRect();
+            
+            menu.style.left = `${Math.min(rect.left + rect.width / 2, window.innerWidth - 140)}px`;
+            menu.style.top = `${Math.min(rect.bottom + 4, window.innerHeight - 180)}px`;
+            menu.style.display = 'block';
+
+            const closeMenu = (evt) => {
+                if (!menu.contains(evt.target)) {
+                    menu.style.display = 'none';
+                    document.removeEventListener('click', closeMenu);
+                    document.removeEventListener('touchstart', closeMenu);
+                }
+            };
+
+            setTimeout(() => {
+                document.addEventListener('click', closeMenu);
+                document.addEventListener('touchstart', closeMenu);
+            }, 100);
+        }
+
+        document.getElementById('menu-edit').addEventListener('click', () => {
+            if (!currentCellData) return;
+            openStaffSelectModal(currentCellData.date, currentCellData.locationId);
+            document.getElementById('context-menu').style.display = 'none';
+        });
+
+        document.getElementById('menu-swap').addEventListener('click', () => {
+            if (!currentCellData) return;
+            enterSwapMode(currentCellData);
+            document.getElementById('context-menu').style.display = 'none';
+        });
+
+        document.getElementById('menu-delete').addEventListener('click', () => {
+            if (!currentCellData) return;
+            const { date, locationId } = currentCellData;
+            
+            showConfirm('确认删除', '确定删除当天的排班吗？', () => {
+                if (AppData.schedule[date]) {
+                    delete AppData.schedule[date][locationId];
+                    if (Object.keys(AppData.schedule[date]).length === 0) {
+                        delete AppData.schedule[date];
+                    }
+                    saveData();
+                    renderScheduleTable();
+                    showToast('已删除');
+                }
+            });
+            document.getElementById('context-menu').style.display = 'none';
+        });
+
+        document.getElementById('menu-delete-after').addEventListener('click', () => {
+            if (!currentCellData) return;
+            const { date, locationId } = currentCellData;
+            
+            showConfirm('确认删除', '确定删除当天及本周后续的所有排班吗？', () => {
+                const weekDates = getWeekDates(currentWeekStart);
+                const startIndex = weekDates.findIndex(d => formatDate(d) === date);
+                
+                for (let i = startIndex; i < 7; i++) {
+                    const d = formatDate(weekDates[i]);
+                    if (AppData.schedule[d]) {
+                        delete AppData.schedule[d][locationId];
+                        if (Object.keys(AppData.schedule[d]).length === 0) {
+                            delete AppData.schedule[d];
+                        }
+                    }
+                }
+                saveData();
+                renderScheduleTable();
+                showToast('已删除后续排班');
+            });
+            document.getElementById('context-menu').style.display = 'none';
+        });
+
+        document.getElementById('menu-shift').addEventListener('click', () => {
+            if (!currentCellData) return;
+            const { date, locationId } = currentCellData;
+            
+            const dates = Object.keys(AppData.schedule).sort();
+            const startIndex = dates.findIndex(d => d >= date);
+            
+            if (startIndex === -1) {
+                showToast('该日期及之后没有排班数据');
+                return;
+            }
+
+            for (let i = dates.length - 1; i >= startIndex; i--) {
+                const currentDate = dates[i];
+                const nextDate = formatDate(new Date(new Date(currentDate).getTime() + 86400000));
+                if (!AppData.schedule[nextDate]) AppData.schedule[nextDate] = {};
+                if (AppData.schedule[currentDate][locationId]) {
+                    AppData.schedule[nextDate][locationId] = { ...AppData.schedule[currentDate][locationId] };
+                }
+            }
+            
+            delete AppData.schedule[date][locationId];
+            if (Object.keys(AppData.schedule[date]).length === 0) delete AppData.schedule[date];
+            
+            saveData();
+            renderScheduleTable();
+            showToast('排班已后移');
+            document.getElementById('context-menu').style.display = 'none';
+        });
+
+        // ======================
+        // 换班模式
+        // ======================
+        function enterSwapMode(sourceCellData) {
+            swapMode = true;
+            swapSourceCell = sourceCellData;
+            renderScheduleTable();
+            showToast('请点击另一个格子完成换班');
+            
+            const cancelHandler = (e) => {
+                if (!e.target.closest('td') && !e.target.closest('.context-menu')) {
+                    cancelSwapMode();
+                }
+            };
+            
+            setTimeout(() => {
+                document.addEventListener('click', cancelHandler, { once: true });
+            }, 100);
+        }
+
+        function cancelSwapMode() {
+            swapMode = false;
+            swapSourceCell = null;
+            renderScheduleTable();
+        }
+
+        function handleSwapClick(targetCell) {
+            if (!swapSourceCell || !targetCell.dataset.date) return;
+            
+            const sourceDate = swapSourceCell.date;
+            const sourceLocId = swapSourceCell.locationId;
+            const targetDate = targetCell.dataset.date;
+            const targetLocId = targetCell.dataset.locationId;
+            
+            if (sourceDate === targetDate && sourceLocId === targetLocId) {
+                cancelSwapMode();
+                return;
+            }
+
+            const sourceSchedule = AppData.schedule[sourceDate] || {};
+            const targetSchedule = AppData.schedule[targetDate] || {};
+            const sourceData = sourceSchedule[sourceLocId] ? { ...sourceSchedule[sourceLocId] } : null;
+            const targetData = targetSchedule[targetLocId] ? { ...targetSchedule[targetLocId] } : null;
+
+            // 记录日志
+            const sourceStaff = sourceData ? AppData.staff.find(s => s.id === sourceData.staffId) : null;
+            const targetStaff = targetData ? AppData.staff.find(s => s.id === targetData.staffId) : null;
+            const sourceLoc = AppData.locations.find(l => l.id === sourceLocId);
+            const targetLoc = AppData.locations.find(l => l.id === targetLocId);
+            
+            addSwapLog({
+                dateA: sourceDate, locationA: sourceLoc?.name || '', shiftA: sourceLoc?.shiftType || '',
+                staffA: sourceStaff?.name || '未排班',
+                dateB: targetDate, locationB: targetLoc?.name || '', shiftB: targetLoc?.shiftType || '',
+                staffB: targetStaff?.name || '未排班'
+            });
+
+            if (!AppData.schedule[sourceDate]) AppData.schedule[sourceDate] = {};
+            if (!AppData.schedule[targetDate]) AppData.schedule[targetDate] = {};
+            
+            if (targetData) {
+                AppData.schedule[sourceDate][sourceLocId] = targetData;
+            } else {
+                delete AppData.schedule[sourceDate][sourceLocId];
+            }
+            
+            if (sourceData) {
+                AppData.schedule[targetDate][targetLocId] = sourceData;
+            } else {
+                delete AppData.schedule[targetDate][targetLocId];
+            }
+
+            saveData();
+            cancelSwapMode();
+            renderScheduleTable();
+            showToast('换班成功');
+        }
+
+        // ======================
+        // 人员选择
+        // ======================
+        let pendingCellData = null;
+
+        function openStaffSelectModal(date, locationId) {
+            pendingCellData = { date, locationId };
+            const container = document.getElementById('staff-select-list');
+            container.innerHTML = '';
+
+            const enabledStaff = getEnabledStaff();
+            
+            // 未排班选项
+            const emptyItem = document.createElement('div');
+            emptyItem.className = 'staff-select-item';
+            emptyItem.innerHTML = '<span>未排班（清空）</span>';
+            emptyItem.addEventListener('click', () => selectStaff(null));
+            container.appendChild(emptyItem);
+
+            enabledStaff.forEach(staff => {
+                const item = document.createElement('div');
+                item.className = 'staff-select-item';
+                const color = AppData.staffColors[staff.id] || '#ccc';
+                item.innerHTML = `
+                    <span class="staff-color-dot" style="background-color: ${color}"></span>
+                    <span>${staff.name}</span>
+                `;
+                item.addEventListener('click', () => selectStaff(staff.id));
+                container.appendChild(item);
+            });
+
+            document.getElementById('staff-select-modal').classList.add('active');
+        }
+
+        function selectStaff(staffId) {
+            if (!pendingCellData) return;
+            const { date, locationId } = pendingCellData;
+
+            if (!AppData.schedule[date]) AppData.schedule[date] = {};
+
+            if (staffId === null) {
+                delete AppData.schedule[date][locationId];
+                if (Object.keys(AppData.schedule[date]).length === 0) {
+                    delete AppData.schedule[date];
+                }
+            } else {
+                AppData.schedule[date][locationId] = { staffId, onLeave: false };
+            }
+
+            saveData();
+            renderScheduleTable();
+            document.getElementById('staff-select-modal').classList.remove('active');
+        }
+
+        document.getElementById('close-staff-select').addEventListener('click', () => {
+            document.getElementById('staff-select-modal').classList.remove('active');
+        });
+
+        // ======================
+        // 人员管理（带开关）
+        // ======================
+        function renderStaffList() {
+            const container = document.getElementById('staff-list-container');
+            
+            if (AppData.staff.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">👤</div>
+                        <div class="empty-state-text">暂无人员</div>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = '';
+            AppData.staff.forEach(staff => {
+                const item = document.createElement('div');
+                item.className = 'list-item' + (staff.enabled ? '' : ' disabled');
+                const color = AppData.staffColors[staff.id] || PRESET_COLORS[0];
+                item.innerHTML = `
+                    <div class="list-item-content">
+                        <div class="color-indicator" style="background-color: ${color}" data-staff-id="${staff.id}"></div>
+                        <span class="list-item-name">${staff.name}</span>
+                    </div>
+                    <div class="list-item-actions">
+                        <div class="toggle-switch ${staff.enabled ? 'active' : ''}" data-staff-id="${staff.id}"></div>
+                        <button class="icon-btn" data-action="delete" data-id="${staff.id}">🗑</button>
+                    </div>
+                `;
+                container.appendChild(item);
+            });
+
+            container.querySelectorAll('.color-indicator').forEach(ind => {
+                ind.addEventListener('click', () => openColorPicker(ind.dataset.staffId));
+            });
+
+            container.querySelectorAll('.toggle-switch').forEach(toggle => {
+                toggle.addEventListener('click', () => toggleStaff(toggle.dataset.staffId));
+            });
+
+            container.querySelectorAll('[data-action="delete"]').forEach(btn => {
+                btn.addEventListener('click', () => deleteStaff(btn.dataset.id));
+            });
+        }
+
+        function toggleStaff(id) {
+            const staff = AppData.staff.find(s => s.id === id);
+            if (staff) {
+                staff.enabled = !staff.enabled;
+                saveData();
+                renderStaffList();
+                renderScheduleTable();
+            }
+        }
+
+        function addStaff() {
+            const input = document.getElementById('new-staff-name');
+            const name = input.value.trim();
+            if (!name) { showToast('请输入姓名'); return; }
+            
+            const newStaff = { id: generateId('s'), name, enabled: true };
+            AppData.staff.push(newStaff);
+            AppData.staffColors[newStaff.id] = PRESET_COLORS[AppData.staff.length % PRESET_COLORS.length];
+            saveData();
+            input.value = '';
+            renderStaffList();
+            showToast('添加成功');
+        }
+
+        function deleteStaff(id) {
+            showConfirm('确认删除', '确定删除该人员吗？', () => {
+                AppData.staff = AppData.staff.filter(s => s.id !== id);
+                delete AppData.staffColors[id];
+                saveData();
+                renderStaffList();
+                showToast('已删除');
+            });
+        }
+
+        document.getElementById('btn-add-staff').addEventListener('click', addStaff);
+        document.getElementById('new-staff-name').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') addStaff();
+        });
+
+        // ======================
+        // 颜色选择器
+        // ======================
+        function openColorPicker(staffId) {
+            editingStaffId = staffId;
+            const container = document.getElementById('color-picker');
+            container.innerHTML = '';
+            
+            const currentColor = AppData.staffColors[staffId] || PRESET_COLORS[0];
+            
+            PRESET_COLORS.forEach(color => {
+                const option = document.createElement('div');
+                option.className = 'color-option' + (color === currentColor ? ' selected' : '');
+                option.style.backgroundColor = color;
+                option.addEventListener('click', () => selectColor(color));
+                container.appendChild(option);
+            });
+            
+            document.getElementById('color-picker-modal').classList.add('active');
+        }
+
+        function selectColor(color) {
+            if (editingStaffId) {
+                AppData.staffColors[editingStaffId] = color;
+                saveData();
+                renderStaffList();
+                renderScheduleTable();
+            }
+            document.getElementById('color-picker-modal').classList.remove('active');
+        }
+
+        document.getElementById('close-color-picker').addEventListener('click', () => {
+            document.getElementById('color-picker-modal').classList.remove('active');
+        });
+
+        // ======================
+        // 地点管理（带开关）
+        // ======================
+        let newLocationShift = '上午';
+
+        document.querySelectorAll('.shift-option').forEach(opt => {
+            opt.addEventListener('click', () => {
+                document.querySelectorAll('.shift-option').forEach(o => o.classList.remove('selected'));
+                opt.classList.add('selected');
+                newLocationShift = opt.dataset.shift;
+            });
+        });
+
+        function renderLocationList() {
+            const container = document.getElementById('location-list-container');
+            
+            if (AppData.locations.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📍</div>
+                        <div class="empty-state-text">暂无地点</div>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = '';
+            AppData.locations.forEach(loc => {
+                const item = document.createElement('div');
+                item.className = 'list-item' + (loc.enabled ? '' : ' disabled');
+                item.innerHTML = `
+                    <div class="list-item-content">
+                        <span class="list-item-name">${loc.name}</span>
+                        <span style="font-size:10px;color:var(--text-light);background:var(--background-color);padding:1px 5px;border-radius:3px">${loc.shiftType}</span>
+                    </div>
+                    <div class="list-item-actions">
+                        <div class="toggle-switch ${loc.enabled ? 'active' : ''}" data-loc-id="${loc.id}"></div>
+                        <button class="icon-btn" data-action="delete" data-id="${loc.id}">🗑</button>
+                    </div>
+                `;
+                container.appendChild(item);
+            });
+
+            container.querySelectorAll('.toggle-switch').forEach(toggle => {
+                toggle.addEventListener('click', () => toggleLocation(toggle.dataset.locId));
+            });
+
+            container.querySelectorAll('[data-action="delete"]').forEach(btn => {
+                btn.addEventListener('click', () => deleteLocation(btn.dataset.id));
+            });
+        }
+
+        function toggleLocation(id) {
+            const loc = AppData.locations.find(l => l.id === id);
+            if (loc) {
+                loc.enabled = !loc.enabled;
+                saveData();
+                renderLocationList();
+                renderScheduleTable();
+            }
+        }
+
+        function addLocation() {
+            const input = document.getElementById('new-location-name');
+            const name = input.value.trim();
+            if (!name) { showToast('请输入地点名称'); return; }
+            
+            AppData.locations.push({ id: generateId('loc'), name, shiftType: newLocationShift, enabled: true });
+            saveData();
+            input.value = '';
+            renderLocationList();
+            renderScheduleTable();
+            showToast('添加成功');
+        }
+
+        function deleteLocation(id) {
+            showConfirm('确认删除', '确定删除该地点吗？', () => {
+                AppData.locations = AppData.locations.filter(l => l.id !== id);
+                Object.keys(AppData.schedule).forEach(date => {
+                    delete AppData.schedule[date][id];
+                    if (Object.keys(AppData.schedule[date]).length === 0) delete AppData.schedule[date];
+                });
+                saveData();
+                renderLocationList();
+                renderScheduleTable();
+                showToast('已删除');
+            });
+        }
+
+        document.getElementById('btn-add-location').addEventListener('click', addLocation);
+        document.getElementById('new-location-name').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') addLocation();
+        });
+
+        // ======================
+        // 方案管理
+        // ======================
+        function renderSchemeList() {
+            const container = document.getElementById('scheme-list-container');
+            const enabledLocs = getEnabledLocations();
+            
+            if (AppData.schemes.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📋</div>
+                        <div class="empty-state-text">暂无方案</div>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = '';
+            AppData.schemes.forEach(scheme => {
+                const item = document.createElement('div');
+                item.className = 'scheme-item';
+                item.dataset.schemeId = scheme.id;
+                
+                let assignmentsHtml = '';
+                enabledLocs.forEach(loc => {
+                    const staffId = scheme.assignments[loc.id];
+                    const staff = staffId ? AppData.staff.find(s => s.id === staffId) : null;
+                    assignmentsHtml += `
+                        <div class="scheme-assignment">
+                            <span class="scheme-location">${loc.name}</span>
+                            <span class="scheme-staff">${staff ? staff.name : '-'}</span>
+                        </div>
+                    `;
+                });
+
+                item.innerHTML = `
+                    <div class="scheme-header">
+                        <div style="display:flex;align-items:center;gap:4px;">
+                            <input type="checkbox" class="scheme-checkbox" data-scheme-id="${scheme.id}">
+                            <span class="scheme-name">${scheme.name}</span>
+                        </div>
+                        <div class="list-item-actions">
+                            <button class="icon-btn" data-action="edit" data-id="${scheme.id}">✏️</button>
+                            <button class="icon-btn" data-action="delete" data-id="${scheme.id}">🗑</button>
+                        </div>
+                    </div>
+                    <div class="scheme-assignments">${assignmentsHtml}</div>
+                `;
+                container.appendChild(item);
+            });
+
+            container.querySelectorAll('[data-action="edit"]').forEach(btn => {
+                btn.addEventListener('click', () => editScheme(btn.dataset.id));
+            });
+
+            container.querySelectorAll('[data-action="delete"]').forEach(btn => {
+                btn.addEventListener('click', () => deleteScheme(btn.dataset.id));
+            });
+        }
+
+        document.getElementById('btn-create-scheme').addEventListener('click', () => {
+            editingSchemeId = null;
+            document.getElementById('scheme-modal-title').textContent = '新建方案';
+            document.getElementById('scheme-name-input').value = '';
+            renderSchemeAssignmentsForm();
+            document.getElementById('scheme-modal').classList.add('active');
+        });
+
+        function editScheme(id) {
+            const scheme = AppData.schemes.find(s => s.id === id);
+            if (!scheme) return;
+            
+            editingSchemeId = id;
+            document.getElementById('scheme-modal-title').textContent = '编辑方案';
+            document.getElementById('scheme-name-input').value = scheme.name;
+            renderSchemeAssignmentsForm(scheme.assignments);
+            document.getElementById('scheme-modal').classList.add('active');
+        }
+
+        function renderSchemeAssignmentsForm(existingAssignments = {}) {
+            const container = document.getElementById('scheme-assignments-container');
+            container.innerHTML = '';
+            const enabledStaff = getEnabledStaff();
+            const enabledLocs = getEnabledLocations();
+
+            enabledLocs.forEach(loc => {
+                const group = document.createElement('div');
+                group.className = 'form-group';
+                group.innerHTML = `
+                    <label class="form-label">${loc.name} (${loc.shiftType})</label>
+                    <select class="form-select" data-location-id="${loc.id}">
+                        <option value="">未分配</option>
+                        ${enabledStaff.map(s => `
+                            <option value="${s.id}" ${existingAssignments[loc.id] === s.id ? 'selected' : ''}>${s.name}</option>
+                        `).join('')}
+                    </select>
+                `;
+                container.appendChild(group);
+            });
+        }
+
+        function saveScheme() {
+            const name = document.getElementById('scheme-name-input').value.trim();
+            if (!name) { showToast('请输入方案名称'); return; }
+
+            const assignments = {};
+            document.querySelectorAll('#scheme-assignments-container select').forEach(select => {
+                if (select.value) assignments[select.dataset.locationId] = select.value;
+            });
+
+            if (editingSchemeId) {
+                const scheme = AppData.schemes.find(s => s.id === editingSchemeId);
+                if (scheme) { scheme.name = name; scheme.assignments = assignments; }
+            } else {
+                AppData.schemes.push({ id: generateId('scheme'), name, assignments });
+            }
+
+            saveData();
+            renderSchemeList();
+            document.getElementById('scheme-modal').classList.remove('active');
+            showToast('保存成功');
+        }
+
+        function deleteScheme(id) {
+            showConfirm('确认删除', '确定删除该方案吗？', () => {
+                AppData.schemes = AppData.schemes.filter(s => s.id !== id);
+                // 从选择顺序中移除
+                AppData.selectedSchemeOrder = AppData.selectedSchemeOrder.filter(sid => sid !== id);
+                saveData();
+                renderSchemeList();
+                showToast('已删除');
+            });
+        }
+
+        let allSchemesSelected = false;
+        document.getElementById('btn-select-all-schemes').addEventListener('click', () => {
+            allSchemesSelected = !allSchemesSelected;
+            document.querySelectorAll('.scheme-checkbox').forEach(cb => cb.checked = allSchemesSelected);
+            document.getElementById('btn-select-all-schemes').textContent = allSchemesSelected ? '取消' : '全选';
+        });
+
+        document.getElementById('btn-delete-selected-schemes').addEventListener('click', () => {
+            const selected = Array.from(document.querySelectorAll('.scheme-checkbox:checked')).map(cb => cb.dataset.schemeId);
+            if (selected.length === 0) { showToast('请先选择要删除的方案'); return; }
+            
+            showConfirm('确认删除', `确定删除选中的 ${selected.length} 个方案吗？`, () => {
+                AppData.schemes = AppData.schemes.filter(s => !selected.includes(s.id));
+                AppData.selectedSchemeOrder = AppData.selectedSchemeOrder.filter(sid => !selected.includes(sid));
+                saveData();
+                renderSchemeList();
+                showToast('已删除');
+            });
+        });
+
+        document.getElementById('close-scheme-modal').addEventListener('click', () => {
+            document.getElementById('scheme-modal').classList.remove('active');
+        });
+
+        document.getElementById('cancel-scheme').addEventListener('click', () => {
+            document.getElementById('scheme-modal').classList.remove('active');
+        });
+
+        document.getElementById('save-scheme').addEventListener('click', saveScheme);
+
+        // ======================
+        // 自动生成方案 - 修复逻辑
+        // ======================
+        document.getElementById('btn-generate-schemes').addEventListener('click', () => {
+            const enabledStaff = getEnabledStaff();
+            const enabledLocs = getEnabledLocations();
+            
+            if (enabledStaff.length === 0) { showToast('请先添加并启用人员'); return; }
+            if (enabledLocs.length === 0) { showToast('请先添加并启用地点'); return; }
+
+            generateAllSchemes();
+        });
+
+        function generateAllSchemes() {
+            AppData.schemes = [];
+            const enabledStaff = getEnabledStaff();
+            const enabledLocs = getEnabledLocations();
+            const staffList = enabledStaff.map(s => s.id);
+            const locList = enabledLocs.map(l => l.id);
+            
+            // 生成所有可能的分配方案（确保同一人不会在同一天出现在多个院区）
+            const assignments = generateAssignments(staffList, locList);
+            
+            assignments.slice(0, 20).forEach((assign, index) => {
+                AppData.schemes.push({
+                    id: generateId('scheme'),
+                    name: `方案${index + 1}`,
+                    assignments: assign
+                });
+            });
+            
+            saveData();
+            renderSchemeList();
+            showToast(`成功生成 ${AppData.schemes.length} 个方案`);
+        }
+
+        // 生成分配方案 - 确保同一人不会在同一天出现在多个院区
+        function generateAssignments(staffList, locList) {
+            const results = [];
+            const locCount = locList.length;
+            const staffCount = staffList.length;
+            
+            // 生成所有可能的分配（允许空缺）
+            function generate(index, current) {
+                if (index === locCount) {
+                    // 检查是否有人被分配到多个位置
+                    const usedStaff = Object.values(current).filter(s => s !== null);
+                    const uniqueStaff = [...new Set(usedStaff)];
+                    if (usedStaff.length === uniqueStaff.length) {
+                        results.push({ ...current });
+                    }
+                    return;
+                }
+                
+                // 尝试每个可能的人员（包括空缺）
+                for (let i = 0; i <= staffCount; i++) {
+                    const staffId = i < staffCount ? staffList[i] : null;
+                    // 检查该人员是否已被使用
+                    if (staffId && Object.values(current).includes(staffId)) continue;
+                    
+                    current[locList[index]] = staffId;
+                    generate(index + 1, current);
+                }
+            }
+            
+            generate(0, {});
+            return results;
+        }
+
+        // ======================
+        // 自动排班 - 带顺序标号
+        // ======================
+        function renderAutoSchemeList() {
+            const container = document.getElementById('auto-scheme-list');
+            
+            if (AppData.schemes.length === 0) {
+                container.innerHTML = '<div class="empty-state"><div class="empty-state-text">暂无方案</div></div>';
+                return;
+            }
+
+            container.innerHTML = '';
+            
+            // 按选择顺序排序：已选择的按顺序排，未选择的排最后
+            const sortedSchemes = [...AppData.schemes].sort((a, b) => {
+                const orderA = AppData.selectedSchemeOrder.indexOf(a.id);
+                const orderB = AppData.selectedSchemeOrder.indexOf(b.id);
+                
+                if (orderA === -1 && orderB === -1) return 0;
+                if (orderA === -1) return 1;
+                if (orderB === -1) return -1;
+                return orderA - orderB;
+            });
+            
+            sortedSchemes.forEach(scheme => {
+                const orderIndex = AppData.selectedSchemeOrder.indexOf(scheme.id);
+                const isSelected = orderIndex !== -1;
+                
+                const item = document.createElement('div');
+                item.className = 'scheme-select-item' + (isSelected ? ' selected' : '');
+                item.dataset.schemeId = scheme.id;
+                item.innerHTML = `
+                    ${isSelected ? `<span class="scheme-order">${orderIndex + 1}</span>` : '<span class="scheme-order" style="background:var(--border-color)">-</span>'}
+                    <input type="checkbox" ${isSelected ? 'checked' : ''} style="margin-right:4px">
+                    <span style="flex:1">${scheme.name}</span>
+                `;
+                
+                item.addEventListener('click', (e) => {
+                    if (e.target.type !== 'checkbox') {
+                        const checkbox = item.querySelector('input[type="checkbox"]');
+                        checkbox.checked = !checkbox.checked;
+                    }
+                    toggleSchemeSelection(scheme.id);
+                });
+                
+                container.appendChild(item);
+            });
+        }
+
+        function toggleSchemeSelection(schemeId) {
+            const index = AppData.selectedSchemeOrder.indexOf(schemeId);
+            if (index === -1) {
+                AppData.selectedSchemeOrder.push(schemeId);
+            } else {
+                AppData.selectedSchemeOrder.splice(index, 1);
+            }
+            saveData();
+            renderAutoSchemeList();
+        }
+
+        document.getElementById('btn-confirm-auto').addEventListener('click', () => {
+            const startDate = document.getElementById('auto-start-date').value;
+            const duration = parseInt(document.getElementById('auto-duration').value);
+            const unit = document.getElementById('auto-duration-unit').value;
+            
+            if (!startDate) { showToast('请选择起始日期'); return; }
+            
+            const selectedSchemes = AppData.selectedSchemeOrder
+                .map(id => AppData.schemes.find(s => s.id === id))
+                .filter(Boolean);
+            
+            if (selectedSchemes.length === 0) { showToast('请至少选择一个方案'); return; }
+
+            executeAutoSchedule(startDate, duration, unit, selectedSchemes);
+        });
+
+        function executeAutoSchedule(startDate, duration, unit, selectedSchemes, isContinue = false) {
+            const start = parseDate(startDate);
+            let end = new Date(start);
+            
+            if (unit === 'days') {
+                end.setDate(start.getDate() + duration - 1);
+            } else if (unit === 'weeks') {
+                end.setDate(start.getDate() + duration * 7 - 1);
+            } else if (unit === 'months') {
+                end.setMonth(start.getMonth() + duration);
+                end.setDate(start.getDate() - 1);
+            }
+
+            let current = new Date(start);
+            let schemeIndex = 0;
+            
+            while (current <= end) {
+                const dateStr = formatDate(current);
+                const scheme = selectedSchemes[schemeIndex % selectedSchemes.length];
+                
+                if (!AppData.schedule[dateStr]) AppData.schedule[dateStr] = {};
+                Object.entries(scheme.assignments).forEach(([locId, staffId]) => {
+                    AppData.schedule[dateStr][locId] = { staffId, onLeave: false };
+                });
+                
+                current.setDate(current.getDate() + 1);
+                schemeIndex++;
+            }
+
+            AppData.lastAutoSchedule = {
+                startDate,
+                endDate: formatDate(end),
+                schemeIds: selectedSchemes.map(s => s.id),
+                unit,
+                duration
+            };
+
+            saveData();
+            showToast(isContinue ? '续班完成' : '自动排班完成');
+            switchPage('schedule');
+            renderScheduleTable();
+        }
+
+        // ======================
+        // 续班功能
+        // ======================
+        document.getElementById('btn-continue-schedule').addEventListener('click', () => {
+            if (!AppData.lastAutoSchedule) {
+                showToast('请先进行自动排班');
+                return;
+            }
+
+            const duration = parseInt(document.getElementById('auto-duration').value);
+            const unit = document.getElementById('auto-duration-unit').value;
+            
+            // 使用当前选中的方案，如果没有则使用上次的
+            let selectedSchemes = AppData.selectedSchemeOrder
+                .map(id => AppData.schemes.find(s => s.id === id))
+                .filter(Boolean);
+            
+            if (selectedSchemes.length === 0) {
+                selectedSchemes = AppData.lastAutoSchedule.schemeIds
+                    .map(id => AppData.schemes.find(s => s.id === id))
+                    .filter(Boolean);
+                
+                if (selectedSchemes.length === 0) {
+                    showToast('上次使用的方案已不存在，请重新选择');
+                    return;
+                }
+            }
+            
+            const lastEndDate = parseDate(AppData.lastAutoSchedule.endDate);
+            const newStartDate = new Date(lastEndDate);
+            newStartDate.setDate(newStartDate.getDate() + 1);
+            
+            executeAutoSchedule(formatDate(newStartDate), duration, unit, selectedSchemes, true);
+        });
+
+        // ======================
+        // 换班页面
+        // ======================
+        function renderSwapLocations() {
+            const selectA = document.getElementById('swap-location-a');
+            const selectB = document.getElementById('swap-location-b');
+            const enabledLocs = getEnabledLocations();
+            
+            const options = enabledLocs.map(loc => 
+                `<option value="${loc.id}">${loc.name} (${loc.shiftType})</option>`
+            ).join('');
+            
+            selectA.innerHTML = options || '<option>无可用地点</option>';
+            selectB.innerHTML = options || '<option>无可用地点</option>';
+        }
+
+        document.getElementById('btn-confirm-swap').addEventListener('click', () => {
+            const dateA = document.getElementById('swap-date-a').value;
+            const dateB = document.getElementById('swap-date-b').value;
+            const locA = document.getElementById('swap-location-a').value;
+            const locB = document.getElementById('swap-location-b').value;
+            
+            if (!dateA || !dateB) { showToast('请选择两个日期'); return; }
+            if (dateA === dateB && locA === locB) { showToast('不能交换相同的日期和地点'); return; }
+
+            const sourceSchedule = AppData.schedule[dateA] || {};
+            const targetSchedule = AppData.schedule[dateB] || {};
+            const sourceData = sourceSchedule[locA] ? { ...sourceSchedule[locA] } : null;
+            const targetData = targetSchedule[locB] ? { ...targetSchedule[locB] } : null;
+
+            // 记录日志
+            const sourceStaff = sourceData ? AppData.staff.find(s => s.id === sourceData.staffId) : null;
+            const targetStaff = targetData ? AppData.staff.find(s => s.id === targetData.staffId) : null;
+            const sourceLoc = AppData.locations.find(l => l.id === locA);
+            const targetLoc = AppData.locations.find(l => l.id === locB);
+            
+            addSwapLog({
+                dateA, locationA: sourceLoc?.name || '', shiftA: sourceLoc?.shiftType || '',
+                staffA: sourceStaff?.name || '未排班',
+                dateB, locationB: targetLoc?.name || '', shiftB: targetLoc?.shiftType || '',
+                staffB: targetStaff?.name || '未排班'
+            });
+
+            if (!AppData.schedule[dateA]) AppData.schedule[dateA] = {};
+            if (!AppData.schedule[dateB]) AppData.schedule[dateB] = {};
+            
+            if (targetData) {
+                AppData.schedule[dateA][locA] = targetData;
+            } else {
+                delete AppData.schedule[dateA][locA];
+            }
+            
+            if (sourceData) {
+                AppData.schedule[dateB][locB] = sourceData;
+            } else {
+                delete AppData.schedule[dateB][locB];
+            }
+
+            saveData();
+            showToast('换班成功');
+            switchPage('schedule');
+            renderScheduleTable();
+        });
+
+        // ======================
+        // 换班日志
+        // ======================
+        function addSwapLog(logData) {
+            const log = {
+                id: generateId('log'),
+                time: new Date().toISOString(),
+                ...logData
+            };
+            AppData.swapLogs.unshift(log);
+            if (AppData.swapLogs.length > 200) {
+                AppData.swapLogs = AppData.swapLogs.slice(0, 200);
+            }
+            saveData();
+        }
+
+        function renderLogList() {
+            const container = document.getElementById('log-list-container');
+            
+            if (AppData.swapLogs.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📝</div>
+                        <div class="empty-state-text">暂无换班记录</div>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = '';
+            AppData.swapLogs.forEach(log => {
+                const time = new Date(log.time);
+                const timeStr = `${time.getMonth() + 1}/${time.getDate()} ${String(time.getHours()).padStart(2,'0')}:${String(time.getMinutes()).padStart(2,'0')}`;
+                
+                const item = document.createElement('div');
+                item.className = 'log-item';
+                item.innerHTML = `
+                    <div class="log-time">${timeStr}</div>
+                    <div class="log-content">
+                        <span class="log-highlight">${log.dateA} ${log.locationA}(${log.shiftA}) ${log.staffA}</span>
+                        ⇄
+                        <span class="log-highlight">${log.dateB} ${log.locationB}(${log.shiftB}) ${log.staffB}</span>
+                    </div>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        document.getElementById('btn-clear-logs').addEventListener('click', () => {
+            showConfirm('确认清空', '确定清空所有换班日志吗？', () => {
+                AppData.swapLogs = [];
+                saveData();
+                renderLogList();
+                showToast('日志已清空');
+            });
+        });
+
+        // ======================
+        // 保存图片 - 保存完整排班表
+        // ======================
+        document.getElementById('save-btn').addEventListener('click', async () => {
+            const captureArea = document.getElementById('schedule-capture-area');
+            
+            try {
+                showToast('正在生成图片...');
+                
+                // 临时移除滚动限制，确保完整捕获
+                const tableContainer = document.getElementById('table-container');
+                const originalOverflow = tableContainer.style.overflow;
+                tableContainer.style.overflow = 'visible';
+                
+                const canvas = await html2canvas(captureArea, {
+                    backgroundColor: '#FFFFFF',
+                    scale: 2,
+                    useCORS: true,
+                    width: captureArea.scrollWidth,
+                    height: captureArea.scrollHeight,
+                    scrollX: 0,
+                    scrollY: 0
+                });
+                
+                tableContainer.style.overflow = originalOverflow;
+                
+                const link = document.createElement('a');
+                link.download = `排班表_${formatDate(new Date())}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                showToast('图片已保存');
+            } catch (err) {
+                console.error('保存图片失败:', err);
+                showToast('保存失败，请重试');
+            }
+        });
+
+        // ======================
+        // 确认对话框
+        // ======================
+        let confirmCallback = null;
+
+        function showConfirm(title, message, callback) {
+            confirmCallback = callback;
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            document.getElementById('confirm-modal').classList.add('active');
+        }
+
+        document.getElementById('confirm-cancel').addEventListener('click', () => {
+            document.getElementById('confirm-modal').classList.remove('active');
+            confirmCallback = null;
+        });
+
+        document.getElementById('confirm-ok').addEventListener('click', () => {
+            if (confirmCallback) confirmCallback();
+            document.getElementById('confirm-modal').classList.remove('active');
+            confirmCallback = null;
+        });
+
+        // ======================
+        // 周导航
+        // ======================
+        document.getElementById('prev-week').addEventListener('click', () => {
+            currentWeekStart.setDate(currentWeekStart.getDate() - 7);
+            if (swapMode) cancelSwapMode();
+            renderScheduleTable();
+        });
+
+        document.getElementById('next-week').addEventListener('click', () => {
+            currentWeekStart.setDate(currentWeekStart.getDate() + 7);
+            if (swapMode) cancelSwapMode();
+            renderScheduleTable();
+        });
+
+        document.getElementById('jump-btn').addEventListener('click', () => {
+            const dateStr = document.getElementById('jump-date').value;
+            if (!dateStr) return;
+            
+            const date = parseDate(dateStr);
+            const dayOfWeek = date.getDay();
+            const diff = date.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1);
+            date.setDate(diff);
+            
+            currentWeekStart = date;
+            if (swapMode) cancelSwapMode();
+            renderScheduleTable();
+        });
+
+        // ======================
+        // 初始化
+        // ======================
+        function init() {
+            loadData();
+            initDefaultData();
+            
+            document.getElementById('jump-date').value = formatDate(new Date());
+            document.getElementById('auto-start-date').value = formatDate(new Date());
+            document.getElementById('swap-date-a').value = formatDate(new Date());
+            document.getElementById('swap-date-b').value = formatDate(new Date());
+            
+            renderScheduleTable();
+            
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && swapMode) cancelSwapMode();
+            });
+        }
+
+        document.querySelectorAll('.modal').forEach(modal => {
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) modal.classList.remove('active');
+            });
+        });
+
+        init();
+    </script>
+</body>
+</html>
